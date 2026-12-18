@@ -1,0 +1,19 @@
+{
+  "type": "sophisticatedbackpacks:backpack_upgrade",
+  "pattern": [
+    "SSS",
+    "SBS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:shulker_shell"
+    },
+    "B": {
+      "item": "shulker_backpack:shulker_backpack"
+    }
+  },
+  "result": {
+    "item": "shulker_backpack:large_shulker_backpack"
+  }
+}

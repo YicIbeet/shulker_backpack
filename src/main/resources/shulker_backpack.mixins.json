@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.ibeet.shulkerbackpack.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "BackpackTileTypeMixin",
+    "BackpackWrapperColorMixin"
+  ],
+  "client": [
+    "BackpackModelManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

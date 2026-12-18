@@ -1,0 +1,48 @@
+{
+  "mod_id": "shulker_backpack",
+  "dir_name": "shulker_backpack",
+  "display_name": "Sophisticated Backpacks: Shulker Backpack Addon",
+  "display_name_zh": "精妙背包：潜影背包附属",
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "package_suffix": "1.18.2",
+  "dependencies": {
+    "minecraft": "[1.18.2,1.19)",
+    "forge": "[40.3.11,41)"
+  },
+  "jar": "build/libs/shulker_backpack-1.0.0.jar",
+  "summary": [
+    "两个可放置、可升级的自定义大小背包：潜影背包 45 格 / 4 升级槽，大潜影背包 72 格 / 6 升级槽；GUI 使用精妙背包默认 9 列。",
+    "依赖 Sophisticated Backpacks 1.18.2-3.20.3.1063 与 Sophisticated Core 1.18.2-0.6.4.604；Curios 为可选依赖。",
+    "两件背包都防火，方块爆炸抗性 12000；配方为潜影背包（上/下潜影壳 + 中间 3 皮革）与大潜影背包（8 潜影壳 + 1 潜影背包）。",
+    "两个背包都使用三层染色独立模型（main / accent / no_tint），并带自定义方块形状与背上模型；无颜色 NBT 时默认 tint 为 #D091D0。",
+    "支持 Curios 背部槽（可选）、精妙背包升级 / 染料 / 拆方块保留内容物；升级与容量功能正常。",
+    "独立三层模型不显示精妙背包的侧袋 / 水箱 / 电池等动态外观；这属于模型取舍，不影响升级与容量。",
+    "1.0.0 正式版：包含 0.2.2 的模型、Curios、默认紫与材质亮度统一（两个 accent 平均亮度 124）；本次版本号从 0.2.2 升至 1.0.0。"
+  ],
+  "include": [
+    "build/libs/shulker_backpack-1.0.0.jar",
+    "docs_release/安装说明.md"
+  ],
+  "scan": {
+    "forbidden_in_text_files": [
+      "C:\\Users",
+      "1.18.2Forge40.3.11",
+      "MCW",
+      "TODO",
+      "阶段",
+      "Phase",
+      "test_offline",
+      "make_release",
+      "docs_release"
+    ],
+    "forbidden_in_jar_entries": [
+      "probes/",
+      "testconfig/",
+      "tools/",
+      "backup/",
+      "top/theillusivec4/"
+    ],
+    "note": "jar 里只应有 class / assets / data / META-INF/mods.toml / pack.mcmeta / shulker_backpack.mixins.json；文本扫描针对随包文本文件（含脚本生成的 版本信息.md）。"
+  }
+}

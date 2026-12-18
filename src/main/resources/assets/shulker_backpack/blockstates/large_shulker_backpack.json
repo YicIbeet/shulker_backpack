@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "shulker_backpack:block/large_shulker_backpack"
+    },
+    "facing=south": {
+      "model": "shulker_backpack:block/large_shulker_backpack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "shulker_backpack:block/large_shulker_backpack",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "shulker_backpack:block/large_shulker_backpack",
+      "y": 90
+    }
+  }
+}
