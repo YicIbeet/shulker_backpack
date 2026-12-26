@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Offline self-check for shulker_backpack 1.0.0 (1.18.2 / Forge 40.3.11).
+"""Offline self-check for shulker_backpack 1.0.1 (1.18.2 / Forge 40.3.11).
 
 Usage: python -X utf8 tools\\test_offline.py
 Does not launch the game. If the jar has not been built, the jar checks are skipped.
@@ -141,8 +141,8 @@ def main() -> int:
     check("03 包名 / gradle group = org.ibeet.shulkerbackpack",
           mod_group == "org.ibeet.shulkerbackpack"
           and "package org.ibeet.shulkerbackpack;" in entry, mod_group)
-    check("04 版本三处一致（1.0.0）",
-          mod_version == "1.0.0" and java_version == mod_version, f"{mod_version}/{java_version}")
+    check("04 版本三处一致（1.0.1）",
+          mod_version == "1.0.1" and java_version == mod_version, f"{mod_version}/{java_version}")
     check("05 settings.gradle 工程名 = shulker_backpack",
           "rootProject.name = 'shulker_backpack'" in settings)
     check("06 构建基线：ForgeGradle 6 / Java 17 / Forge 40.3.11 / 1.18.2",

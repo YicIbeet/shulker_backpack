@@ -8,7 +8,7 @@ package org.ibeet.shulkerbackpack;
  */
 public final class ShulkerBackpackMetadata {
 
-    public static final String MOD_VERSION = "1.0.0";
+    public static final String MOD_VERSION = "1.0.1";
 
     private ShulkerBackpackMetadata() {
     }

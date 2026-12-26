@@ -5,10 +5,9 @@
 .DESCRIPTION
     1. 版本号三处一致核对：release.json / gradle.properties mod_version / ShulkerBackpackMetadata.MOD_VERSION
     2. 按 include 白名单暂存；生成 版本信息.md（本版内容 + 包内文件 SHA-256）
-    3. 逐行扫描（fail-closed）：本机路径 / 工作区名 / 内部工具名 / 阶段名 / TODO，命中即拒绝
-    4. 打 zip 到 dist/（文件名带 package_suffix，与 1.21.1 线的同名包区分）
-.EXAMPLE
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\release\make_release.ps1
+    3. 逐行扫描（fail-closed）：本机路径 / 工作区名 / 内部工具名 / TODO，命中即拒绝
+    4. 出本地正式包 dist/<dir>-<version>-<suffix>.zip
+    5. 出 GitHub 发布包 dist/github/<mod>-<suffix>-release-<version>.zip/.jar 与 release-notes.md
 #>
 [CmdletBinding()]
 param()
@@ -16,10 +15,91 @@ param()
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 Set-Location $project
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Fail([string]$msg) {
     Write-Host "[release] 拒绝出包：$msg" -ForegroundColor Red
     exit 1
+}
+
+function New-VersionInfo {
+    param([string]$StagingPath, [object]$Release, [string]$Version)
+    $displayName = [string]$Release.display_name
+    $displayNameZh = [string]$Release.display_name_zh
+    $title = if ($displayNameZh) { "$displayName（$displayNameZh）" } else { $displayName }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.AppendLine("# 版本信息 —— $title")
+    [void]$sb.AppendLine()
+    [void]$sb.AppendLine('| 项 | 值 |')
+    [void]$sb.AppendLine('|---|---|')
+    [void]$sb.AppendLine("| 版本 | $Version |")
+    [void]$sb.AppendLine("| 打包时间 | $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') |")
+    [void]$sb.AppendLine("| 依赖 | Minecraft $($Release.dependencies.minecraft) / Forge $($Release.dependencies.forge) |")
+    [void]$sb.AppendLine("| 游戏侧目录名 | $($Release.dir_name) |")
+    [void]$sb.AppendLine("| 许可证 | $($Release.license) |")
+    [void]$sb.AppendLine()
+    [void]$sb.AppendLine('## 本版内容')
+    [void]$sb.AppendLine()
+    foreach ($line in $Release.summary) { [void]$sb.AppendLine("- $line") }
+    [void]$sb.AppendLine()
+    [void]$sb.AppendLine('## 包内文件')
+    [void]$sb.AppendLine()
+    [void]$sb.AppendLine('| 文件 | 大小（字节） | SHA-256 |')
+    [void]$sb.AppendLine('|---|---|---|')
+    foreach ($f in (Get-ChildItem $StagingPath -File | Sort-Object Name)) {
+        $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
+        [void]$sb.AppendLine("| $($f.Name) | $($f.Length) | $hash |")
+    }
+    $versionInfoPath = Join-Path $StagingPath '版本信息.md'
+    Set-Content -Path $versionInfoPath -Value $sb.ToString().TrimEnd() -Encoding UTF8
+    return $versionInfoPath
+}
+
+function Invoke-Scan {
+    param([string]$StagingPath, [object]$Scan)
+    $forbiddenText = @($Scan.forbidden_in_text_files | ForEach-Object { [string]$_ })
+    $forbiddenJar = @($Scan.forbidden_in_jar_entries | ForEach-Object { [string]$_ })
+    if ($forbiddenText.Count -eq 0 -or $forbiddenJar.Count -eq 0) {
+        Fail 'release.json 的 scan 禁词表为空（fail-closed 要求两份都非空）'
+    }
+    foreach ($file in (Get-ChildItem $StagingPath -File | Sort-Object Name)) {
+        if ($file.Extension -eq '.jar') {
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($file.FullName)
+            try {
+                foreach ($entry in $zip.Entries) {
+                    foreach ($pat in $forbiddenJar) {
+                        if ($entry.FullName -like "*$pat*") {
+                            Fail "jar 条目命中内部路径：$($entry.FullName)（模式 $pat）"
+                        }
+                    }
+                }
+            } finally {
+                $zip.Dispose()
+            }
+        } else {
+            $lines = Get-Content $file.FullName -Encoding UTF8
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                foreach ($pat in $forbiddenText) {
+                    if ($lines[$i] -like "*$pat*") {
+                        Fail "$($file.Name) 第 $($i + 1) 行命中禁词：$pat"
+                    }
+                }
+            }
+        }
+    }
+    return [pscustomobject]@{
+        Text = $forbiddenText.Count
+        Jar = $forbiddenJar.Count
+    }
+}
+
+function New-PackageZip {
+    param([string]$StagingPath, [string]$ZipPath)
+    $zipDir = Split-Path -Parent $ZipPath
+    New-Item -ItemType Directory -Force $zipDir | Out-Null
+    if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        (Resolve-Path $StagingPath).Path, (Join-Path (Resolve-Path $zipDir).Path (Split-Path -Leaf $ZipPath)))
 }
 
 # ---- 1. 版本三处一致 ----
@@ -50,92 +130,82 @@ foreach ($item in $incl) {
     if ($item -like 'dist/*' -or $item -like 'build/tmp/*') { Fail "include 不许指向产物目录：$item" }
 }
 
-# ---- 3. 暂存 ----
+# ---- 3. 本地正式包 ----
 New-Item -ItemType Directory -Force 'dist' | Out-Null
 $staging = Join-Path 'dist' "_staging_$version"
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 New-Item -ItemType Directory -Force $staging | Out-Null
-
 foreach ($item in $incl) {
     $src = Join-Path $project $item
     if (-not (Test-Path $src)) { Fail "include 项不存在：$item（先跑 build.cmd build）" }
     Copy-Item $src (Join-Path $staging (Split-Path -Leaf $src))
 }
-
-$displayName = [string]$release.display_name
-$displayNameZh = [string]$release.display_name_zh
-$title = if ($displayNameZh) { "$displayName（$displayNameZh）" } else { $displayName }
-
-$sb = New-Object System.Text.StringBuilder
-[void]$sb.AppendLine("# 版本信息 —— $title")
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("| 项 | 值 |")
-[void]$sb.AppendLine("|---|---|")
-[void]$sb.AppendLine("| 版本 | $version |")
-[void]$sb.AppendLine("| 打包时间 | $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') |")
-[void]$sb.AppendLine("| 依赖 | Minecraft $($release.dependencies.minecraft) / Forge $($release.dependencies.forge) |")
-[void]$sb.AppendLine("| 游戏侧目录名 | $($release.dir_name) |")
-[void]$sb.AppendLine("| 许可证 | $($release.license) |")
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("## 本版内容")
-[void]$sb.AppendLine()
-foreach ($line in $release.summary) { [void]$sb.AppendLine("- $line") }
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("## 包内文件")
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("| 文件 | 大小（字节） | SHA-256 |")
-[void]$sb.AppendLine("|---|---|---|")
-$staged = Get-ChildItem $staging -File
-foreach ($f in $staged) {
-    $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
-    [void]$sb.AppendLine("| $($f.Name) | $($f.Length) | $hash |")
-}
-Set-Content -Path (Join-Path $staging '版本信息.md') -Value $sb.ToString().TrimEnd() -Encoding UTF8
-
-# ---- 4. 逐行扫描（fail-closed） ----
-$forbiddenText = @($release.scan.forbidden_in_text_files)
-$forbiddenJar = @($release.scan.forbidden_in_jar_entries)
-if ($forbiddenText.Count -eq 0 -or $forbiddenJar.Count -eq 0) { Fail 'release.json 的 scan 禁词表为空（fail-closed 要求两份都非空）' }
-
-Get-ChildItem $staging -File | ForEach-Object {
-    $file = $_
-    if ($file.Extension -eq '.jar') {
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $zip = [System.IO.Compression.ZipFile]::OpenRead($file.FullName)
-        try {
-            foreach ($entry in $zip.Entries) {
-                foreach ($pat in $forbiddenJar) {
-                    if ($entry.FullName -like "*$pat*") {
-                        Fail "jar 条目命中内部路径：$($entry.FullName)（模式 $pat）"
-                    }
-                }
-            }
-        } finally {
-            $zip.Dispose()
-        }
-    } else {
-        $lines = Get-Content $file.FullName -Encoding UTF8
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            foreach ($pat in $forbiddenText) {
-                if ($lines[$i] -like "*$pat*") {
-                    Fail "$($file.Name) 第 $($i + 1) 行命中禁词：$pat"
-                }
-            }
-        }
-    }
-}
-Write-Host "[release] 扫描通过（文本禁词 $($forbiddenText.Count) 条 / jar 条目禁词 $($forbiddenJar.Count) 条）"
-
-# ---- 5. 打包 ----
+New-VersionInfo -StagingPath $staging -Release $release -Version $version | Out-Null
+$localCounts = Invoke-Scan -StagingPath $staging -Scan $release.scan
+Write-Host "[release] 本地包扫描通过（文本禁词 $($localCounts.Text) 条 / jar 条目禁词 $($localCounts.Jar) 条）"
 $suffix = [string]$release.package_suffix
 $zipName = if ($suffix) { "$($release.dir_name)-$version-$suffix.zip" } else { "$($release.dir_name)-$version.zip" }
 $zipPath = Join-Path 'dist' $zipName
-if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory(
-    (Resolve-Path $staging).Path, (Join-Path (Resolve-Path 'dist') $zipName))
+New-PackageZip -StagingPath $staging -ZipPath $zipPath
 Remove-Item $staging -Recurse -Force
 
-$jar = Get-Item ([string]$release.jar)
-Write-Host "[release] 出包：$zipPath（$((Get-Item $zipPath).Length) B）"
-Write-Host "[release] jar：$($jar.Name)（$($jar.Length) B，SHA-256 $((Get-FileHash $jar.FullName -Algorithm SHA256).Hash)）"
+# ---- 4. GitHub 发布包（附件名与包内 jar 名一致） ----
+$ghDir = Join-Path 'dist' 'github'
+New-Item -ItemType Directory -Force $ghDir | Out-Null
+$assetBase = if ($suffix) { "$($release.dir_name)-$suffix-release-$version" } else { "$($release.dir_name)-release-$version" }
+$ghStaging = Join-Path 'dist' "_staging_github_$version"
+if (Test-Path $ghStaging) { Remove-Item $ghStaging -Recurse -Force }
+New-Item -ItemType Directory -Force $ghStaging | Out-Null
+foreach ($item in $incl) {
+    $src = Join-Path $project $item
+    $leaf = Split-Path -Leaf $src
+    if ($leaf -eq $expectedJar) {
+        Copy-Item $src (Join-Path $ghStaging "$assetBase.jar")
+    } else {
+        Copy-Item $src (Join-Path $ghStaging $leaf)
+    }
+}
+$ghVersionInfoPath = New-VersionInfo -StagingPath $ghStaging -Release $release -Version $version
+$ghCounts = Invoke-Scan -StagingPath $ghStaging -Scan $release.scan
+Write-Host "[release] GitHub 包扫描通过（文本禁词 $($ghCounts.Text) 条 / jar 条目禁词 $($ghCounts.Jar) 条）"
+$ghZip = Join-Path $ghDir "$assetBase.zip"
+$ghJar = Join-Path $ghDir "$assetBase.jar"
+New-PackageZip -StagingPath $ghStaging -ZipPath $ghZip
+Copy-Item (Join-Path $ghStaging "$assetBase.jar") $ghJar -Force
+
+$notes = New-Object System.Text.StringBuilder
+$mcLabel = [string]$release.package_suffix
+$forgeLabel = ([string]$release.dependencies.forge).Trim('[', ')')
+$forgeLabel = ($forgeLabel.Split(',')[0])
+[void]$notes.AppendLine("**Minecraft $mcLabel / Forge $forgeLabel 专用（$($release.mod_id) $version 正式版）。**")
+[void]$notes.AppendLine()
+[void]$notes.AppendLine("- 安装：把 ``$assetBase.jar`` 放进 ``mods/``；服务端与客户端都安装本模组、精妙背包与精妙核心（Curios 可选）。")
+[void]$notes.AppendLine("- 附件：``$assetBase.zip``（jar + 版本信息 + 安装说明）与 ``$assetBase.jar``。")
+[void]$notes.AppendLine("- 依赖：Minecraft $($release.dependencies.minecraft) / Forge $($release.dependencies.forge)；精妙背包 / 精妙核心为必需依赖，Curios 可选。")
+$ghOwner = ''
+$ghRepo = ''
+$ghBranch = ''
+if ($release.PSObject.Properties.Name -contains 'github') {
+    $ghOwner = [string]$release.github.owner
+    $ghRepo = [string]$release.github.repo
+    $ghBranch = [string]$release.github.branch
+}
+if ($ghOwner -and $ghRepo -and $ghBranch) {
+    [void]$notes.AppendLine("- 源码分支：[$ghBranch](https://github.com/$ghOwner/$ghRepo/tree/$ghBranch)。")
+}
+[void]$notes.AppendLine()
+[void]$notes.AppendLine('---')
+[void]$notes.AppendLine()
+[void]$notes.Append((Get-Content $ghVersionInfoPath -Raw -Encoding UTF8))
+$notesPath = Join-Path $ghDir 'release-notes.md'
+Set-Content -Path $notesPath -Value $notes.ToString().TrimEnd() -Encoding UTF8
+Remove-Item $ghStaging -Recurse -Force
+
+# ---- 5. 输出 ----
+$localZip = Get-Item $zipPath
+$githubZip = Get-Item $ghZip
+$githubJar = Get-Item $ghJar
+Write-Host "[release] 本地正式包：$zipPath（$($localZip.Length) B，SHA-256 $((Get-FileHash $localZip.FullName -Algorithm SHA256).Hash)）"
+Write-Host "[release] GitHub zip：$ghZip（$($githubZip.Length) B，SHA-256 $((Get-FileHash $githubZip.FullName -Algorithm SHA256).Hash)）"
+Write-Host "[release] GitHub jar：$ghJar（$($githubJar.Length) B，SHA-256 $((Get-FileHash $githubJar.FullName -Algorithm SHA256).Hash)）"
+Write-Host "[release] Release notes：$notesPath"

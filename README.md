@@ -4,21 +4,21 @@
 
 | 游戏版本 | 加载器 | 分支 | 状态 |
 |---|---|---|---|
-| 1.18.2 | Forge 40.3.11 | `1.18.2`（默认分支） | ✅ 正式版 1.0.0 |
+| 1.18.2 | Forge 40.3.11 | `1.18.2`（默认分支） | ✅ 正式版 1.0.1 |
 
 - 下载走 [Releases](https://github.com/YicIbeet/shulker_backpack/releases)，当前正式版：
-  [`v1.0.0-1.18.2`](https://github.com/YicIbeet/shulker_backpack/releases/tag/v1.0.0-1.18.2)。
+  [`v1.0.1-1.18.2`](https://github.com/YicIbeet/shulker_backpack/releases/tag/v1.0.1-1.18.2)。
 - 本仓库目前只有 1.18.2 / Forge 一条线；默认分支即 `1.18.2`，分支根目录就是完整工程。
 - 安装说明：[docs_release/安装说明.md](docs_release/安装说明.md)；状态：[docs/当前状态.md](docs/当前状态.md)。
 
 **Minecraft 1.18.2 / Forge 40.3.11** 的精妙背包（Sophisticated Backpacks）附属。
-`1.0.0` 提供两个可放置、可升级的自定义大小背包：
+`1.0.1` 提供两个可放置、可升级的自定义大小背包：
 **潜影背包（Shulker Backpack）**与**大潜影背包（Large Shulker Backpack）**，
 GUI 使用精妙背包默认的 9 列布局。
 
 - `mod_id`：`shulker_backpack`
 - Java 包：`org.ibeet.shulkerbackpack`
-- 版本：`1.0.0`
+- 版本：`1.0.1`（最新正式版）
 - 依赖：精妙背包 `1.18.2-3.20.3.1063`、精妙核心 `1.18.2-0.6.4.604`；可选 Curios `1.18.2-5.0.9.2`
 
 ## 内容
@@ -28,6 +28,7 @@ GUI 使用精妙背包默认的 9 列布局。
 | `shulker_backpack:shulker_backpack`（潜影背包） | 45 | 4 | 9 × 5（默认 9 列） | 上/下潜影壳 + 中间 3 皮革 |
 | `shulker_backpack:large_shulker_backpack`（大潜影背包） | 72 | 6 | 9 × 8（默认 9 列） | 8 潜影壳 + 1 潜影背包 |
 
+- 1.0.1 新增：在 GUI 中右键背包物品直接打开（玩家物品栏 / Curios 功能槽 / 嵌套背包；光标为空且未按 Shift）；方块容器自己的槽位不生效
 - 两个物品都可防火；方块爆炸抗性均为 `12000`
 - 支持精妙背包的升级配方、染料配方、拆方块保留内容物（`copy_backpack_data`）
 - 已加入 Curios 背部槽位标签；安装 Curios 时两个背包还会注册 Curios renderer 和物品能力
@@ -50,7 +51,7 @@ cd projects\shulker_backpack
 python -X utf8 tools\test_offline.py
 ```
 
-产物：`build/libs/shulker_backpack-1.0.0.jar`。
+产物：`build/libs/shulker_backpack-1.0.1.jar`。
 
 正式发布只走 `tools\release\make_release.ps1`（`release.json` + `docs_release/安装说明.md`）；
 手工 zip 不许发布。
@@ -61,7 +62,7 @@ python -X utf8 tools\test_offline.py
 
 1. `sophisticatedcore-1.18.2-0.6.4.604.jar`
 2. `sophisticatedbackpacks-1.18.2-3.20.3.1063.jar`
-3. 本模组 `shulker_backpack-1.0.0.jar`
+3. 本模组 `shulker_backpack-1.0.1.jar`
 
 可选：`curios-forge-1.18.2-5.0.9.2.jar`（需要 Curios 背部槽显示时安装）。
 本工程只依赖精妙背包 / 精妙核心，不打包它们，也不打包 Curios。
